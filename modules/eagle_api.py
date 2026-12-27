@@ -1,6 +1,8 @@
 from os import name
 from typing import Dict, Optional, TypedDict, Union, List
 import base64
+import os
+import re
 import mimetypes
 import requests
 
@@ -10,8 +12,11 @@ class FolderInfo(TypedDict):
 
 
 class EagleAPI:
-    def __init__(self, base_url="http://localhost:41595"):
-        self.base_url = base_url
+    # 別マシンの Eagle に送る時は環境変数 EAGLE_URL (http://<host>:41595) と EAGLE_TOKEN を設定する
+    # (localhost 以外からの接続には API トークンが必須。Eagle の 環境設定 > 開発者 に表示される)
+    def __init__(self, base_url=None):
+        self.base_url = (base_url or os.environ.get("EAGLE_URL") or "http://localhost:41595").rstrip("/")
+        self.token = os.environ.get("EAGLE_TOKEN", "")
         self.folder_list: Optional[List[FolderInfo]] = None
 
     # #########################################
@@ -94,12 +99,13 @@ class EagleAPI:
     def _send_request(self, endpoint, method="GET", data=None):
         url = self.base_url + endpoint
         headers = {"Content-Type": "application/json"}
+        params = {"token": self.token} if self.token else None
 
         try:
             if method == "GET":
-                response = requests.get(url, headers=headers)
+                response = requests.get(url, headers=headers, params=params)
             elif method == "POST":
-                response = requests.post(url, headers=headers, json=data)
+                response = requests.post(url, headers=headers, params=params, json=data)
             else:
                 raise ValueError(f"Unsupported HTTP method: {method}")
 
@@ -107,8 +113,10 @@ class EagleAPI:
             return response.json()
 
         except requests.RequestException as e:
-            print(f"Eagle request failed: {e}")
-            raise
+            # 例外の文面には URL (= トークン) が入るので伏せる
+            message = re.sub(r"token=[^&\s]+", "token=***", str(e))
+            print(f"Eagle request failed: {message}")
+            raise requests.RequestException(message) from None
 
 
     # #########################################
