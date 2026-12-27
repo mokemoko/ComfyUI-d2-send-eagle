@@ -99,13 +99,14 @@ class EagleAPI:
     def _send_request(self, endpoint, method="GET", data=None):
         url = self.base_url + endpoint
         headers = {"Content-Type": "application/json"}
-        params = {"token": self.token} if self.token else None
+        # トークンは GET ではクエリ、POST では本文に入れる (POST でクエリに入れると 401)
+        token = {"token": self.token} if self.token else {}
 
         try:
             if method == "GET":
-                response = requests.get(url, headers=headers, params=params)
+                response = requests.get(url, headers=headers, params=token)
             elif method == "POST":
-                response = requests.post(url, headers=headers, params=params, json=data)
+                response = requests.post(url, headers=headers, json={**(data or {}), **token})
             else:
                 raise ValueError(f"Unsupported HTTP method: {method}")
 
